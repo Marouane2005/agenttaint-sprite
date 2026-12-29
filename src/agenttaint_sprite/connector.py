@@ -280,6 +280,21 @@ class SpritesConnectorClient:
             )
         normalized = self.sanitize_path(path)
         base = self.gateway_base_url.rstrip("/")
+        if self.config.gateway_mode in ("sprites1", "sprites2"):
+            if prov == "github" and self.config.github_provider != "github":
+                if self.config.github_provider != "custom_api":
+                    raise ConnectorSecurityError(
+                        "CONNECTOR_PATH_DENIED",
+                        "Unsupported GitHub connector provider.",
+                    )
+                prov = "custom_api"
+        # Sprites 2 forwards OpenRouter requests to https://openrouter.ai/api.
+        if (
+            self.config.gateway_mode == "sprites2"
+            and prov == "openrouter"
+            and normalized == "api/v1/chat/completions"
+        ):
+            normalized = "v1/chat/completions"
         return f"{base}/v1/gateway/{prov}/{conn_id}/{normalized}"
 
     async def request(

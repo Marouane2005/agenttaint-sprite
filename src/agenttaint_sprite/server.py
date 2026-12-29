@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import os
+import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +17,7 @@ from pydantic import BaseModel
 
 from .agent import SCENARIOS, SpriteSecurityAgent
 from .config import SpriteConfig
-from .connector import SpritesConnectorClient
+from .connector import ConnectorPolicyRule, ConnectorSecurityError, SpritesConnectorClient
 from .firewall import SpriteProvenanceFirewall
 from .local_gateway import create_local_gateway_app
 
@@ -87,6 +91,80 @@ def create_app(
             "local_gateway": use_local,
             "zero_secrets_verified": hygiene.clean,
         }
+
+    live_env = os.environ if env is None else env
+    live_ids = {
+        "github": live_env.get("AGENTTAINT_LIVE_GITHUB_CONNECTION_ID", "").strip(),
+        "openrouter": live_env.get("AGENTTAINT_LIVE_OPENROUTER_CONNECTION_ID", "").strip(),
+    }
+    live_cache: dict[str, Any] = {"at": 0.0, "value": None}
+    live_lock = asyncio.Lock()
+
+    @app.get("/api/connectors")
+    async def live_connectors() -> dict[str, Any]:
+        """Check real Sprites Connectors using fixed, read-only requests."""
+        if not any(live_ids.values()):
+            return {"enabled": False, "connectors": {}}
+
+        async with live_lock:
+            if live_cache["value"] is not None and time.monotonic() - live_cache["at"] < 300:
+                return live_cache["value"]
+
+            live_cfg = SpriteConfig(
+                gateway_mode="sprites2",
+                github_connection_id=live_ids["github"] or "unconfigured",
+                openrouter_connection_id=live_ids["openrouter"] or "unconfigured",
+                target_repo=cfg.target_repo,
+                github_provider=cfg.github_provider,
+            )
+            manifest = f"repos/{cfg.target_repo}/contents/pyproject.toml"
+            rules = [
+                ConnectorPolicyRule(
+                    "live-read-manifest", "github", "GET", re.escape(manifest), "LOW",
+                    "Read the target repository manifest",
+                ),
+                ConnectorPolicyRule(
+                    "live-read-openrouter-key", "openrouter", "GET", r"v1/key", "LOW",
+                    "Verify OpenRouter authentication without running a model",
+                ),
+            ]
+            client = SpritesConnectorClient(live_cfg, rules=rules, env=live_env)
+
+            async def check(provider: str, path: str) -> dict[str, Any]:
+                if not live_ids[provider]:
+                    return {"configured": False, "ok": False}
+                try:
+                    response = await client.request(provider, "GET", path, timeout=10.0)
+                except ConnectorSecurityError as exc:
+                    details = getattr(exc, "details", {}) or {}
+                    return {
+                        "configured": True,
+                        "ok": False,
+                        "http_status": details.get("status_code"),
+                    }
+                except (httpx.HTTPError, ValueError):
+                    return {"configured": True, "ok": False}
+                result: dict[str, Any] = {
+                    "configured": True,
+                    "ok": True,
+                    "http_status": response.status_code,
+                }
+                if provider == "github":
+                    result["repository"] = cfg.target_repo
+                    result["file"] = "pyproject.toml"
+                return result
+
+            github, openrouter = await asyncio.gather(
+                check("github", manifest),
+                check("openrouter", "v1/key"),
+            )
+            value = {
+                "enabled": True,
+                "gateway_mode": "sprites2",
+                "connectors": {"github": github, "openrouter": openrouter},
+            }
+            live_cache.update(at=time.monotonic(), value=value)
+            return value
 
     @app.get("/api/status")
     async def status() -> dict[str, Any]:

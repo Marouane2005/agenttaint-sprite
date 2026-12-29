@@ -2,6 +2,10 @@
 
 A personal security and repository operations agent built for **Fly.io Sprites 2** and **Sprites Connectors**, protected by the **AgentTaint** provenance firewall (`agenttaint==1.0.2`).
 
+**Live demo:** [https://agenttaint-ops-casfk.sprites.app](https://agenttaint-ops-casfk.sprites.app) · [Health](https://agenttaint-ops-casfk.sprites.app/api/health) · [Live connector checks](https://agenttaint-ops-casfk.sprites.app/api/connectors)
+
+The public demo runs its interactive scenarios against the embedded gateway. The connector checks read the repository manifest from GitHub and verify the OpenRouter connection through real Sprites Connectors, without running a model or writing to GitHub. The Sprite pauses when idle and wakes on the next request, which can take a few seconds.
+
 ## Problem
 
 Running an autonomous personal operations agent against GitHub and LLM APIs creates two distinct failure modes:
@@ -75,19 +79,36 @@ Open `http://127.0.0.1:8080` in your browser.
 
 ## Deploying to Fly.io Sprites 2
 
-1. Install [`flyctl`](https://fly.io/docs/flyctl/install/) and authenticate:
-   ```bash
-   fly auth login
-   ```
-2. In your Fly.io dashboard, configure **Sprites Connectors** (so API keys never enter the Sprite):
-   - **GitHub connector** (connection ID: `gh-personal-ops`): deny-by-default; allow scoped `GET/POST` on your target repository's issues, pulls, and manifests.
-   - **OpenRouter connector** (connection ID: `or-triage-model`): allow `POST /api/v1/chat/completions`.
+1. Install [`flyctl`](https://fly.io/docs/flyctl/install/) v0.5.44 or later and run `fly auth login`.
+2. Optionally, create **Sprites Connectors** in the Fly.io dashboard under **Connectors**, or through the [Sprites Connectors API](https://docs.fly.io/sprites/concepts/connectors), so API keys never enter the Sprite:
+   - **GitHub:** connect GitHub with OAuth, or create a custom API connector for `https://api.github.com`.
+   - **OpenRouter:** create an OpenRouter connector. On Sprites 2, this app maps the OpenRouter API path to the gateway's `/v1/chat/completions` path.
+
+   New Sprites are labeled `app:agenttaint-sprite`. Grant connector access to that label and limit the allowed endpoints.
 3. Deploy the Sprite:
+
    ```bash
-   SPRITE_NAME=agenttaint-ops \
-   AGENTTAINT_TARGET_REPO=Marouane2005/agenttaint-sprite \
    ./scripts/deploy-sprite.sh
    ```
+
+The script creates a small Sprite named `agenttaint-ops` (1 vCPU, 1 GB RAM, $1 monthly spend limit) or reuses it, and automatically discovers available connectors. Override `SPRITE_NAME`, `AGENTTAINT_TARGET_REPO`, `SPRITE_GITHUB_CONNECTION_ID`, `SPRITE_OPENROUTER_CONNECTION_ID` as needed. Set `SPRITE_GITHUB_PROVIDER=custom_api` when manually specifying a custom GitHub connector. The script also works without any connectors.
+
+By default, the public URL serves the interactive demo. To run the entire dashboard against real connectors, deploy with:
+
+```bash
+AGENTTAINT_DEPLOY_MODE=live ./scripts/deploy-sprite.sh
+```
+
+Live mode makes the URL private to organization admins because the dashboard does not have its own login.
+
+Check or pause the deployed Sprite:
+
+```bash
+fly sprites services status agenttaint-ops http
+fly sprites services logs agenttaint-ops http --no-tail
+fly sprites usage agenttaint-ops
+fly sprites suspend agenttaint-ops
+```
 
 ## REST API Reference
 
@@ -95,6 +116,7 @@ Open `http://127.0.0.1:8080` in your browser.
 | --- | --- | --- |
 | `GET` | `/` | Monochrome web dashboard |
 | `GET` | `/api/health` | Service health, gateway mode, and zero-secret check |
+| `GET` | `/api/connectors` | Cached read-only checks of real Sprites Connectors |
 | `GET` | `/api/status` | Full connector policy, env hygiene report, stats, and scenario list |
 | `GET` | `/api/events` | Live provenance & Cedar decision audit feed |
 | `GET` | `/api/approvals` | Pending and resolved confirmation queue items |

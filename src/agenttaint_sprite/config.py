@@ -107,6 +107,7 @@ class SpriteConfig:
     port: int = 8080
     local_gateway: bool = False
     connection_ids: dict[str, str] = field(default_factory=dict)
+    github_provider: str = "github"
 
     def __post_init__(self) -> None:
         if not self.connection_ids:
@@ -137,4 +138,5 @@ class SpriteConfig:
             host=source.get("AGENTTAINT_HOST", "0.0.0.0").strip(),
             port=int(source.get("AGENTTAINT_PORT", "8080")),
             local_gateway=local_gateway,
+            github_provider=source.get("SPRITE_GITHUB_PROVIDER", "github").strip().lower(),
         )
