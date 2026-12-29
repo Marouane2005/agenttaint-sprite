@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentTaint Sprite — Provenance Firewall &amp; Sprites Connector Console</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='5' fill='%2309090b'/%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3.5' stroke='%23fafafa' stroke-width='1.5'/%3E%3Crect x='7.5' y='7.5' width='9' height='9' rx='2' stroke='%23fafafa' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%23fafafa'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="19" height="19" rx="4" stroke="currentColor" stroke-width="1.5" />
+          <rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="12" cy="12" r="2" fill="currentColor" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">AgentTaint Sprite</span>
+          <span class="brand-sub">Fly.io Sprites 2 &middot; Provenance Firewall v1.0.2</span>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div id="pill-gateway" class="status-pill" title="Active Sprites Connector Gateway">
+          <span class="dot dot-neutral"></span>
+          <span class="mono">gateway: loading</span>
+        </div>
+        <div id="pill-secrets" class="status-pill" title="Sprite Environment Secret Hygiene">
+          <span class="dot dot-ok"></span>
+          <span class="mono">env secrets: 0</span>
+        </div>
+        <button id="btn-run-all" class="btn btn-primary" type="button">Run All Scenarios</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- KPI Strip -->
+      <section class="kpi-strip" aria-label="Firewall metrics">
+        <div class="kpi-card">
+          <div class="kpi-label">Evaluated Calls</div>
+          <div id="kpi-total" class="kpi-value mono">0</div>
+          <div class="kpi-hint">Cedar + AgentTaint v1.0.2</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Allowed</div>
+          <div id="kpi-allow" class="kpi-value mono accent-ok">0</div>
+          <div class="kpi-hint">Clean provenance</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pending Approval</div>
+          <div id="kpi-pending" class="kpi-value mono">0</div>
+          <div class="kpi-hint">Human-in-the-loop queue</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Blocked Attacks</div>
+          <div id="kpi-block" class="kpi-value mono accent-err">0</div>
+          <div class="kpi-hint">Confused-deputy &amp; traversal</div>
+        </div>
+      </section>
+
+      <!-- Interactive Scenario Runner -->
+      <section class="panel" aria-labelledby="heading-scenarios">
+        <div class="panel-header">
+          <div>
+            <h2 id="heading-scenarios" class="panel-title">Interactive Attack &amp; Ops Simulator</h2>
+            <p class="panel-desc">Execute real connector requests through Layer 2 (AgentTaint) and Layer 1 (Sprites Connector gateway).</p>
+          </div>
+          <button id="btn-pr-scan" class="btn btn-ghost" type="button">Run PR #14 Scan</button>
+        </div>
+        <div id="scenario-grid" class="scenario-grid"></div>
+      </section>
+
+      <!-- Two-Column Operations Area -->
+      <div class="split-layout">
+        <!-- Live Provenance & Decision Feed -->
+        <section class="panel feed-panel" aria-labelledby="heading-feed">
+          <div class="panel-header">
+            <div>
+              <h2 id="heading-feed" class="panel-title">Live Provenance &amp; Decision Feed</h2>
+              <p class="panel-desc">Every outbound Sprites Connector call with reconstructed taint lineage.</p>
+            </div>
+            <div class="filter-bar" role="tablist" aria-label="Filter decisions">
+              <button class="filter-btn active" data-filter="ALL" type="button">All</button>
+              <button class="filter-btn" data-filter="ALLOW" type="button">Allow</button>
+              <button class="filter-btn" data-filter="CONFIRM" type="button">Confirm</button>
+              <button class="filter-btn" data-filter="BLOCK" type="button">Block</button>
+            </div>
+          </div>
+          <div id="events-list" class="events-list">
+            <div class="empty-state">No connector calls recorded yet. Run a scenario above to inspect live taint propagation.</div>
+          </div>
+        </section>
+
+        <!-- Right Column: Approval Queue + Connector Policy -->
+        <div class="side-column">
+          <section class="panel" aria-labelledby="heading-approvals">
+            <div class="panel-header">
+              <div>
+                <h2 id="heading-approvals" class="panel-title">Confirmation Queue</h2>
+                <p class="panel-desc">Medium-risk writes influenced by untrusted data require explicit sign-off.</p>
+              </div>
+              <span id="pending-badge" class="count-chip mono">0 pending</span>
+            </div>
+            <div id="approvals-list" class="approvals-list">
+              <div class="empty-state">No pending approvals. Run Clean Repository Issue Triage to queue a confirmation.</div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="heading-policy">
+            <div class="panel-header">
+              <div>
+                <h2 id="heading-policy" class="panel-title">Sprites Connector Policy</h2>
+                <p class="panel-desc">Deny-by-default gateway allowlist &amp; zero-secret environment check.</p>
+              </div>
+              <span class="count-chip mono">DEFAULT: DENY</span>
+            </div>
+            <div id="policy-meta" class="policy-meta"></div>
+            <div id="policy-rules" class="policy-rules"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span class="mono">AgentTaint Sprite &middot; Apache-2.0</span>
+      <span class="mono">Layer 1: Fly.io Sprites Connectors &middot; Layer 2: AgentTaint v1.0.2</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
