@@ -1,5 +1,7 @@
 # AgentTaint Sprite
 
+Built on [AgentTaint](https://github.com/Marouane2005/AgentTaint), the open-source MCP tool-call firewall. If this is useful, star the main repo.
+
 A personal security and repository operations agent built for **Fly.io Sprites 2** and **Sprites Connectors**, protected by the **AgentTaint** provenance firewall (`agenttaint==1.0.2`).
 
 **Live demo:** [https://agenttaint-ops-casfk.sprites.app](https://agenttaint-ops-casfk.sprites.app) · [Health](https://agenttaint-ops-casfk.sprites.app/api/health) · [Live connector checks](https://agenttaint-ops-casfk.sprites.app/api/connectors)
