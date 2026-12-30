@@ -1,5 +1,7 @@
 # AgentTaint Sprite
 
+The full AgentTaint kernel behind this entry is available in [AgentTaint v2](https://github.com/Marouane2005/AgentTaint/tree/v2).
+
 Built on [AgentTaint](https://github.com/Marouane2005/AgentTaint), the open-source MCP tool-call firewall. If this is useful, star the main repo.
 
 A personal security and repository operations agent built for **Fly.io Sprites 2** and **Sprites Connectors**, protected by the **AgentTaint** provenance firewall (`agenttaint==1.0.2`).
